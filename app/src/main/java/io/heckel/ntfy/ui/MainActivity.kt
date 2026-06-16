@@ -171,6 +171,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         setSupportActionBar(toolbar)
         val filteredBaseUrl = intent.getStringExtra(EXTRA_BASE_URL)
         if (filteredBaseUrl != null) {
+            supportActionBar?.setDisplayHomeAsUpEnabled(true)
             lifecycleScope.launch(Dispatchers.IO) {
                 val name = repository.getServerDisplayName(filteredBaseUrl) ?: shortUrl(filteredBaseUrl)
                 runOnUiThread { title = name }
@@ -627,6 +628,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            android.R.id.home -> {
+                finish()
+                true
+            }
             R.id.main_menu_notifications_enabled -> {
                 onNotificationSettingsClick(enable = false)
                 true
