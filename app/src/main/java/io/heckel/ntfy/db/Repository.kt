@@ -94,6 +94,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
     @WorkerThread
     suspend fun addSubscription(subscription: Subscription) {
         subscriptionDao.add(subscription)
+        serverDao.add(Server(baseUrl = subscription.baseUrl, displayName = subscription.baseUrl, sortOrder = 0))
     }
 
     @Suppress("RedundantSuspendModifier")
@@ -543,6 +544,11 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
 
     fun getServer(baseUrl: String): Server? {
         return serverDao.get(baseUrl)
+    }
+
+    @WorkerThread
+    fun syncServersFromSubscriptions() {
+        serverDao.syncFromSubscriptions()
     }
 
     @Suppress("RedundantSuspendModifier")

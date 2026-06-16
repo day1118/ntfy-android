@@ -2,6 +2,9 @@ package io.heckel.ntfy.ui
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -90,6 +93,13 @@ class ServerListActivity : AppCompatActivity(), AddServerFragment.AddServerListe
             adapter.submitList(servers)
             emptyView.visibility = if (servers.isEmpty()) View.VISIBLE else View.GONE
             serverList.visibility = if (servers.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch(Dispatchers.IO) {
+            repository.syncServersFromSubscriptions()
         }
     }
 

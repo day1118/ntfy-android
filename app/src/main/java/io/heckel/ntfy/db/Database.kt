@@ -784,6 +784,9 @@ interface ServerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun add(server: Server)
 
+    @Query("INSERT OR IGNORE INTO Server (baseUrl, displayName, sortOrder) SELECT DISTINCT baseUrl, baseUrl, 0 FROM Subscription")
+    fun syncFromSubscriptions()
+
     @Update
     fun update(server: Server)
 
