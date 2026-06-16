@@ -103,6 +103,14 @@ class ServerListActivity : AppCompatActivity(), AddServerFragment.AddServerListe
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!repository.getGroupByServer()) {
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_server_list_action_bar, menu)
         return true

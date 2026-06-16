@@ -415,6 +415,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     override fun onResume() {
         super.onResume()
+        if (repository.getGroupByServer() && intent.getStringExtra(EXTRA_BASE_URL) == null) {
+            startActivity(Intent(this, ServerListActivity::class.java))
+            finish()
+            return
+        }
         showHideNotificationMenuItems()
         showHideConnectionErrorMenuItem(repository.getConnectionDetails())
         showHideNoNetworkBanner()
