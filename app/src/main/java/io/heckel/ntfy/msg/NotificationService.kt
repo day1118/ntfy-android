@@ -95,6 +95,7 @@ class NotificationService(val context: Context) {
             .setShowWhen(true)
             .setOnlyAlertOnce(true) // Do not vibrate or play sound if already showing (updates!)
             .setAutoCancel(true) // Cancel when notification is clicked
+        maybeSetSubText(builder, subscription)
         setStyleAndText(builder, subscription, notification) // Preview picture or big text style
         setClickAction(builder, subscription, notification)
         maybeSetDeleteIntent(builder, insistent)
@@ -111,6 +112,13 @@ class NotificationService(val context: Context) {
         maybePlayInsistentSound(groupId, insistent)
 
         notificationManager.notify(notification.notificationId, builder.build())
+    }
+
+    private fun maybeSetSubText(builder: NotificationCompat.Builder, subscription: Subscription) {
+        if (repository.getServerCount() > 1) {
+            val name = repository.getServerDisplayName(subscription.baseUrl) ?: shortUrl(subscription.baseUrl)
+            builder.setSubText(name)
+        }
     }
 
     private fun maybeSetDeleteIntent(builder: NotificationCompat.Builder, insistent: Boolean) {

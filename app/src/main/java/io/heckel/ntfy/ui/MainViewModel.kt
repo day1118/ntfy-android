@@ -13,9 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.core.net.toUri
 
-class SubscriptionsViewModel(private val repository: Repository) : ViewModel() {
+class SubscriptionsViewModel(private val repository: Repository, private val baseUrl: String? = null) : ViewModel() {
     fun list(): LiveData<List<Subscription>> {
-        return repository.getSubscriptionsLiveData()
+        return if (baseUrl != null) {
+            repository.getSubscriptionsLiveDataForServer(baseUrl)
+        } else {
+            repository.getSubscriptionsLiveData()
+        }
     }
 
     fun listIdsWithInstantStatus(): LiveData<Set<Pair<Long, Boolean>>> {
@@ -54,12 +58,12 @@ class SubscriptionsViewModel(private val repository: Repository) : ViewModel() {
     }
 }
 
-class SubscriptionsViewModelFactory(private val repository: Repository) : ViewModelProvider.Factory {
+class SubscriptionsViewModelFactory(private val repository: Repository, private val baseUrl: String? = null) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         with(modelClass){
             when {
-                isAssignableFrom(SubscriptionsViewModel::class.java) -> SubscriptionsViewModel(repository) as T
+                isAssignableFrom(SubscriptionsViewModel::class.java) -> SubscriptionsViewModel(repository, baseUrl) as T
                 else -> throw IllegalArgumentException("Unknown viewModel class $modelClass")
             }
         }

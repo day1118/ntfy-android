@@ -285,6 +285,13 @@ data class CustomHeader(
     @ColumnInfo(name = "value") val value: String
 )
 
+@Entity
+data class Server(
+    @PrimaryKey @ColumnInfo(name = "baseUrl") val baseUrl: String,
+    @ColumnInfo(name = "displayName") val displayName: String,
+    @ColumnInfo(name = "sortOrder") val sortOrder: Int = 0
+)
+
 @Entity(tableName = "Log")
 data class LogEntry(
     @PrimaryKey(autoGenerate = true) val id: Long, // Internal ID, only used in Repository and activities
@@ -299,7 +306,7 @@ data class LogEntry(
 }
 
 @androidx.room.Database(
-    version = 18,
+    version = 19,
     entities = [
         Subscription::class,
         Notification::class,
@@ -307,7 +314,8 @@ data class LogEntry(
         LogEntry::class,
         CustomHeader::class,
         TrustedCertificate::class,
-        ClientCertificate::class
+        ClientCertificate::class,
+        Server::class
    ]
 )
 @TypeConverters(Converters::class)
@@ -319,6 +327,7 @@ abstract class Database : RoomDatabase() {
     abstract fun logDao(): LogDao
     abstract fun trustedCertificateDao(): TrustedCertificateDao
     abstract fun clientCertificateDao(): ClientCertificateDao
+    abstract fun serverDao(): ServerDao
 
     companion object {
         @Volatile
@@ -345,6 +354,7 @@ abstract class Database : RoomDatabase() {
                     .addMigrations(MIGRATION_15_16)
                     .addMigrations(MIGRATION_16_17)
                     .addMigrations(MIGRATION_17_18)
+                    .addMigrations(MIGRATION_18_19)
                     .fallbackToDestructiveMigration(true)
                     .build()
                 this.instance = instance
@@ -485,6 +495,13 @@ abstract class Database : RoomDatabase() {
                 db.execSQL("UPDATE Notification SET sequenceId = id WHERE sequenceId = ''")
             }
         }
+
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE Server (baseUrl TEXT NOT NULL, displayName TEXT NOT NULL, sortOrder INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(baseUrl))")
+                db.execSQL("INSERT OR IGNORE INTO Server (baseUrl, displayName, sortOrder) SELECT DISTINCT baseUrl, baseUrl, 0 FROM Subscription")
+            }
+        }
     }
 }
 
@@ -554,6 +571,20 @@ interface SubscriptionDao {
         GROUP BY s.id
     """)
     fun getByConnectorToken(connectorToken: String): SubscriptionWithMetadata?
+
+    @Query("""
+        SELECT
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          COUNT(n.id) totalCount,
+          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount,
+          IFNULL(MAX(n.timestamp),0) AS lastActive
+        FROM Subscription AS s
+        LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
+        WHERE s.baseUrl = :baseUrl
+        GROUP BY s.id
+        ORDER BY s.upAppId ASC, MAX(n.timestamp) DESC
+    """)
+    fun listFlowForServer(baseUrl: String): Flow<List<SubscriptionWithMetadata>>
 
     @Insert
     fun add(subscription: Subscription)
@@ -731,4 +762,31 @@ interface CustomHeaderDao {
 
     @Query("DELETE FROM CustomHeader WHERE baseUrl = :baseUrl AND name = :name")
     suspend fun delete(baseUrl: String, name: String)
+}
+
+@Dao
+interface ServerDao {
+    @Query("SELECT * FROM Server ORDER BY sortOrder ASC, displayName ASC")
+    fun listFlow(): Flow<List<Server>>
+
+    @Query("SELECT * FROM Server ORDER BY sortOrder ASC, displayName ASC")
+    suspend fun list(): List<Server>
+
+    @Query("SELECT COUNT(*) FROM Server")
+    fun count(): Int
+
+    @Query("SELECT displayName FROM Server WHERE baseUrl = :baseUrl")
+    fun getDisplayName(baseUrl: String): String?
+
+    @Query("SELECT * FROM Server WHERE baseUrl = :baseUrl")
+    fun get(baseUrl: String): Server?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun add(server: Server)
+
+    @Update
+    fun update(server: Server)
+
+    @Query("DELETE FROM Server WHERE baseUrl = :baseUrl")
+    fun remove(baseUrl: String)
 }

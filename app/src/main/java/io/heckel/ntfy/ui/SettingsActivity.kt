@@ -504,6 +504,26 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 }
             }
 
+            // Group by server
+            val groupByServerPrefId = context?.getString(R.string.settings_general_group_by_server_key) ?: return
+            val groupByServer: SwitchPreferenceCompat? = findPreference(groupByServerPrefId)
+            groupByServer?.isChecked = repository.getGroupByServer()
+            groupByServer?.preferenceDataStore = object : PreferenceDataStore() {
+                override fun putBoolean(key: String?, value: Boolean) {
+                    repository.setGroupByServer(value)
+                }
+                override fun getBoolean(key: String?, defValue: Boolean): Boolean {
+                    return repository.getGroupByServer()
+                }
+            }
+            groupByServer?.summaryProvider = Preference.SummaryProvider<SwitchPreferenceCompat> { pref ->
+                if (pref.isChecked) {
+                    getString(R.string.settings_general_group_by_server_summary_enabled)
+                } else {
+                    getString(R.string.settings_general_group_by_server_summary_disabled)
+                }
+            }
+
             // Default Base URL
             val appBaseUrl = getString(R.string.app_base_url)
             val defaultBaseUrlPrefId = context?.getString(R.string.settings_general_default_base_url_key) ?: return

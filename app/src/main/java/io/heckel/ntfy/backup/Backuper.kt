@@ -54,6 +54,7 @@ class Backuper(val context: Context) {
         applyUsers(backupFile.users)
         applyTrustedCertificates(backupFile.trustedCertificates)
         applyClientCertificates(backupFile.clientCertificates)
+        applyServers(backupFile.servers)
     }
 
     private fun applySettings(settings: Settings?) {
@@ -229,6 +230,23 @@ class Backuper(val context: Context) {
         }
     }
 
+    private suspend fun applyServers(servers: List<BackupServer>?) {
+        if (servers == null) {
+            return
+        }
+        servers.forEach { s ->
+            try {
+                repository.addServer(io.heckel.ntfy.db.Server(
+                    baseUrl = s.baseUrl,
+                    displayName = s.displayName,
+                    sortOrder = s.sortOrder
+                ))
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to restore server ${s.baseUrl}: ${e.message}. Ignoring.", e)
+            }
+        }
+    }
+
     private suspend fun applyTrustedCertificates(certificates: List<TrustedCertificateBackup>?) {
         if (certificates == null) {
             return
@@ -265,7 +283,8 @@ class Backuper(val context: Context) {
             notifications = if (withSubscriptions) createNotificationList() else null,
             users = if (withUsers) createUserList() else null,
             trustedCertificates = if (withSettings) createTrustedCertificateList() else null,
-            clientCertificates = if (withSettings) createClientCertificateList() else null
+            clientCertificates = if (withSettings) createClientCertificateList() else null,
+            servers = createServerList()
         )
     }
 
@@ -367,6 +386,16 @@ class Backuper(val context: Context) {
         }
     }
 
+    private suspend fun createServerList(): List<BackupServer> {
+        return repository.getServers().map { s ->
+            BackupServer(
+                baseUrl = s.baseUrl,
+                displayName = s.displayName,
+                sortOrder = s.sortOrder
+            )
+        }
+    }
+
     private suspend fun createUserList(): List<User> {
         return repository.getUsers().map { u ->
             User(
@@ -411,7 +440,14 @@ data class BackupFile(
     val notifications: List<Notification>?,
     val users: List<User>?,
     val trustedCertificates: List<TrustedCertificateBackup>? = null,
-    val clientCertificates: List<ClientCertificateBackup>? = null
+    val clientCertificates: List<ClientCertificateBackup>? = null,
+    val servers: List<BackupServer>? = null
+)
+
+data class BackupServer(
+    val baseUrl: String,
+    val displayName: String,
+    val sortOrder: Int
 )
 
 data class Settings(

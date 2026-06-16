@@ -81,7 +81,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
         repository = Repository.getInstance(requireActivity())
         api = ApiService(requireContext())
         appBaseUrl = getString(R.string.app_base_url)
-        defaultBaseUrl = repository.getDefaultBaseUrl()
+        defaultBaseUrl = arguments?.getString(ARG_BASE_URL) ?: repository.getDefaultBaseUrl()
 
         // Build root view
         val view = requireActivity().layoutInflater.inflate(R.layout.fragment_add_dialog, null)
@@ -140,6 +140,11 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
         // Show/hide based on flavor (faster shortcut for validateInputSubscribeView, which can only run onShow)
         if (!BuildConfig.FIREBASE_AVAILABLE) {
             subscribeInstantDeliveryBox.visibility = View.GONE
+        }
+
+        // When launched from a server-specific context, hide the "use another server" option
+        if (arguments?.getString(ARG_BASE_URL) != null) {
+            subscribeUseAnotherServerCheckbox.visibility = View.GONE
         }
 
         // Add baseUrl auto-complete behavior
@@ -512,6 +517,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
 
     companion object {
         const val TAG = "NtfyAddFragment"
+        const val ARG_BASE_URL = "baseUrl"
         private val DISALLOWED_TOPICS = listOf("docs", "static", "file") // If updated, also update in server
     }
 }

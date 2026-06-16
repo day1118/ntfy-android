@@ -87,7 +87,7 @@ import androidx.core.net.toUri
 
 class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, NotificationFragment.NotificationSettingsListener {
     private val viewModel by viewModels<SubscriptionsViewModel> {
-        SubscriptionsViewModelFactory((application as Application).repository)
+        SubscriptionsViewModelFactory((application as Application).repository, intent.getStringExtra(EXTRA_BASE_URL))
     }
     private val repository by lazy { (application as Application).repository }
     private val api by lazy { ApiService(this) }
@@ -139,6 +139,13 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        if (repository.getGroupByServer() && intent.getStringExtra(EXTRA_BASE_URL) == null) {
+            startActivity(Intent(this, ServerListActivity::class.java))
+            finish()
+            return
+        }
+
         setContentView(R.layout.activity_main)
 
         Log.init(this) // Init logs in all entry points
@@ -162,7 +169,15 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         toolbar.setNavigationIconTint(toolbarTextColor)
         toolbar.overflowIcon?.setTint(toolbarTextColor)
         setSupportActionBar(toolbar)
-        title = getString(R.string.main_action_bar_title)
+        val filteredBaseUrl = intent.getStringExtra(EXTRA_BASE_URL)
+        if (filteredBaseUrl != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val name = repository.getServerDisplayName(filteredBaseUrl) ?: shortUrl(filteredBaseUrl)
+                runOnUiThread { title = name }
+            }
+        } else {
+            title = getString(R.string.main_action_bar_title)
+        }
         
         // Set system status bar appearance
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
@@ -695,6 +710,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     private fun onSubscribeButtonClick() {
         val newFragment = AddFragment()
+        intent.getStringExtra(EXTRA_BASE_URL)?.let { baseUrl ->
+            newFragment.arguments = Bundle().apply { putString(AddFragment.ARG_BASE_URL, baseUrl) }
+        }
         newFragment.show(supportFragmentManager, AddFragment.TAG)
     }
 
@@ -934,6 +952,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     companion object {
         const val TAG = "NtfyMainActivity"
+        const val EXTRA_BASE_URL = "io.heckel.ntfy.EXTRA_BASE_URL"
         const val EXTRA_SUBSCRIPTION_ID = "subscriptionId"
         const val EXTRA_SUBSCRIPTION_BASE_URL = "subscriptionBaseUrl"
         const val EXTRA_SUBSCRIPTION_TOPIC = "subscriptionTopic"

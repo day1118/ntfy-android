@@ -44,6 +44,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Server list activity (shown when "Group by server" is enabled) -->
+        <activity
+                android:name=".ui.ServerListActivity"
+                android:exported="false"
+                android:parentActivityName=".ui.MainActivity" />
+
         <!-- Detail activity -->
         <activity
                 android:name=".ui.DetailActivity"

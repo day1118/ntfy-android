@@ -25,6 +25,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
     private val trustedCertificateDao = database.trustedCertificateDao()
     private val clientCertificateDao = database.clientCertificateDao()
     private val customHeaderDao = database.customHeaderDao()
+    private val serverDao = database.serverDao()
 
     private val connectionDetails = ConcurrentHashMap<String, ConnectionDetails>()
     private val connectionDetailsLiveData = MutableLiveData<Map<String, ConnectionDetails>>(connectionDetails)
@@ -52,6 +53,15 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
             .listFlow()
             .asLiveData()
             .map { list -> list.map { Pair(it.id, it.instant) }.toSet() }
+    }
+
+    fun getSubscriptionsLiveDataForServer(baseUrl: String): LiveData<List<Subscription>> {
+        return subscriptionDao
+            .listFlowForServer(baseUrl)
+            .asLiveData()
+            .combineWith(connectionDetailsLiveData) { subscriptionsWithMetadata, _ ->
+                toSubscriptionList(subscriptionsWithMetadata.orEmpty())
+            }
     }
 
     suspend fun getSubscriptions(): List<Subscription> {
@@ -465,6 +475,16 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         }
     }
 
+    fun getGroupByServer(): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_GROUP_BY_SERVER, false)
+    }
+
+    fun setGroupByServer(enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_GROUP_BY_SERVER, enabled)
+        }
+    }
+
     fun getDefaultBaseUrl(): String? {
         return sharedPrefs.getString(SHARED_PREFS_DEFAULT_BASE_URL, null) ?:
             sharedPrefs.getString(SHARED_PREFS_UNIFIED_PUSH_BASE_URL, null) // Fall back to UP URL, removed when default is set!
@@ -503,6 +523,44 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
 
     suspend fun deleteCustomHeader(header: CustomHeader) {
         customHeaderDao.delete(header.baseUrl, header.name)
+    }
+
+    fun getServersLiveData(): LiveData<List<Server>> {
+        return serverDao.listFlow().asLiveData()
+    }
+
+    suspend fun getServers(): List<Server> {
+        return serverDao.list()
+    }
+
+    fun getServerCount(): Int {
+        return serverDao.count()
+    }
+
+    fun getServerDisplayName(baseUrl: String): String? {
+        return serverDao.getDisplayName(baseUrl)
+    }
+
+    fun getServer(baseUrl: String): Server? {
+        return serverDao.get(baseUrl)
+    }
+
+    @Suppress("RedundantSuspendModifier")
+    @WorkerThread
+    suspend fun addServer(server: Server) {
+        serverDao.add(server)
+    }
+
+    @Suppress("RedundantSuspendModifier")
+    @WorkerThread
+    suspend fun updateServer(server: Server) {
+        serverDao.update(server)
+    }
+
+    @Suppress("RedundantSuspendModifier")
+    @WorkerThread
+    suspend fun removeServer(baseUrl: String) {
+        serverDao.remove(baseUrl)
     }
 
     fun isGlobalMuted(): Boolean {
@@ -662,6 +720,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         const val SHARED_PREFS_CONNECTION_ALERT_SECONDS = "ConnectionAlertSeconds"
         const val SHARED_PREFS_CONNECTION_ALERT_SNOOZE_UNTIL_TIME = "ConnectionAlertSnoozeUntilTime" // Timestamp in millis
         const val SHARED_PREFS_LAST_TOPICS = "LastTopics"
+        const val SHARED_PREFS_GROUP_BY_SERVER = "GroupByServer"
 
         private const val LAST_TOPICS_COUNT = 3
 
