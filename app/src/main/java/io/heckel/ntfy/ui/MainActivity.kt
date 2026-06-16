@@ -596,7 +596,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         if (!this::menu.isInitialized) {
             return
         }
-        val mutedUntilSeconds = repository.getGlobalMutedUntil()
+        val mutedUntilSeconds = getEffectiveMutedUntil()
         runOnUiThread {
             // Show/hide menu items based on build config
             val rateAppItem = menu.findItem(R.id.main_menu_rate)
@@ -618,6 +618,17 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 notificationsDisabledUntilItem?.title = getString(R.string.main_menu_notifications_disabled_until, formattedDate)
             }
         }
+    }
+
+    private fun getEffectiveMutedUntil(): Long {
+        val filteredBaseUrl = intent.getStringExtra(EXTRA_BASE_URL) ?: return repository.getGlobalMutedUntil()
+        val subs = viewModel.list().value ?: return 0L
+        if (subs.isEmpty()) return 0L
+        val now = System.currentTimeMillis() / 1000
+        val activeMutes = subs.map { sub ->
+            if (sub.mutedUntil == 1L || (sub.mutedUntil > 1L && sub.mutedUntil > now)) sub.mutedUntil else 0L
+        }
+        return if (activeMutes.all { it != 0L }) activeMutes.min() else 0L
     }
 
     private fun showHideConnectionErrorMenuItem(details: Map<String, io.heckel.ntfy.db.ConnectionDetails>) {
@@ -703,17 +714,33 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     override fun onNotificationMutedUntilChanged(mutedUntilTimestamp: Long) {
-        repository.setGlobalMutedUntil(mutedUntilTimestamp)
-        showHideNotificationMenuItems()
-        runOnUiThread {
-            redrawList() // Update the "muted until" icons
-            when (mutedUntilTimestamp) {
-                0L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_enabled_toast_message), Toast.LENGTH_LONG).show()
-                1L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_muted_forever_toast_message), Toast.LENGTH_LONG).show()
-                else -> {
-                    val formattedDate = formatDateShort(mutedUntilTimestamp)
-                    Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_muted_until_toast_message, formattedDate), Toast.LENGTH_LONG).show()
+        val filteredBaseUrl = intent.getStringExtra(EXTRA_BASE_URL)
+        if (filteredBaseUrl != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                repository.muteSubscriptionsForServer(filteredBaseUrl, mutedUntilTimestamp)
+                showHideNotificationMenuItems()
+                runOnUiThread {
+                    redrawList()
+                    showMuteToast(mutedUntilTimestamp)
                 }
+            }
+        } else {
+            repository.setGlobalMutedUntil(mutedUntilTimestamp)
+            showHideNotificationMenuItems()
+            runOnUiThread {
+                redrawList()
+                showMuteToast(mutedUntilTimestamp)
+            }
+        }
+    }
+
+    private fun showMuteToast(mutedUntilTimestamp: Long) {
+        when (mutedUntilTimestamp) {
+            0L -> Toast.makeText(this, getString(R.string.notification_dialog_enabled_toast_message), Toast.LENGTH_LONG).show()
+            1L -> Toast.makeText(this, getString(R.string.notification_dialog_muted_forever_toast_message), Toast.LENGTH_LONG).show()
+            else -> {
+                val formattedDate = formatDateShort(mutedUntilTimestamp)
+                Toast.makeText(this, getString(R.string.notification_dialog_muted_until_toast_message, formattedDate), Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -551,6 +551,11 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         serverDao.syncFromSubscriptions()
     }
 
+    @WorkerThread
+    fun muteSubscriptionsForServer(baseUrl: String, mutedUntil: Long) {
+        subscriptionDao.muteForServer(baseUrl, mutedUntil)
+    }
+
     @Suppress("RedundantSuspendModifier")
     @WorkerThread
     suspend fun addServer(server: Server) {

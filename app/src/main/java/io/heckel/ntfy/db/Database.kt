@@ -609,6 +609,9 @@ interface SubscriptionDao {
     @Query("UPDATE subscription SET icon = :icon WHERE id = :subscriptionId")
     fun updateSubscriptionIcon(subscriptionId: Long, icon: String?)
 
+    @Query("UPDATE Subscription SET mutedUntil = :mutedUntil WHERE baseUrl = :baseUrl")
+    fun muteForServer(baseUrl: String, mutedUntil: Long)
+
     @Query("DELETE FROM subscription WHERE id = :subscriptionId")
     fun remove(subscriptionId: Long)
 }
